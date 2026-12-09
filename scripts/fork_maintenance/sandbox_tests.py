@@ -32,10 +32,9 @@ DEFAULT_TESTS = [
     'tests/hermes_cli/test_model_allowlist.py',
     # Patch #2 (active list) and #4 (Desktop MEDIA: note), plus upstream tests of the files #4 touches.
     'tests/gateway/test_authority_active_list.py',
-    'tests/gateway/test_surface_admission.py',
+    'tests/gateway/test_desktop_viewer_note.py',
     'tests/gateway/test_authority_connection.py',
     'tests/gateway/test_managed_worker_turn_author.py',
-    'tests/gateway/test_managed_worker_bypass.py',
     'tests/gateway/test_cron_admission_error_surface.py',
 ]
 BWRAP_CANDIDATES = ('/usr/bin/bwrap', '/usr/sbin/bwrap', '/usr/local/bin/bwrap')

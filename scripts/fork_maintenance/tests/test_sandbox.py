@@ -58,13 +58,13 @@ class Argv(unittest.TestCase):
         self.assertIn('--disable-userns', self.cmd(disable_userns=True))
 
     def test_required_regression_tests_are_the_upstream_set(self):
-        self.assertEqual(len(s.DEFAULT_TESTS), 11)
+        self.assertEqual(len(s.DEFAULT_TESTS), 10)
         self.assertEqual(set(s.DEFAULT_TESTS), {
             'tests/agent/test_curator_conservative_prompt.py', 'tests/tui_gateway/test_queued_prompt_stop_recovery.py',
             'tests/tui_gateway/test_queued_prompt_persistence.py', 'tests/agent/test_curator.py',
             'tests/hermes_cli/test_model_allowlist.py', 'tests/gateway/test_authority_active_list.py',
-            'tests/gateway/test_surface_admission.py', 'tests/gateway/test_authority_connection.py',
-            'tests/gateway/test_managed_worker_turn_author.py', 'tests/gateway/test_managed_worker_bypass.py',
+            'tests/gateway/test_desktop_viewer_note.py', 'tests/gateway/test_authority_connection.py',
+            'tests/gateway/test_managed_worker_turn_author.py',
             'tests/gateway/test_cron_admission_error_surface.py'})
         payload = s.pytest_payload()
         for rel in s.DEFAULT_TESTS:

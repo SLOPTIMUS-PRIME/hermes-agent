@@ -19,7 +19,7 @@
     "tests/tui_gateway/test_queued_prompt_stop_recovery.py",
     "tests/hermes_cli/test_model_allowlist.py",
     "tests/gateway/test_authority_active_list.py",
-    "tests/gateway/test_surface_admission.py"
+    "tests/gateway/test_desktop_viewer_note.py"
   ],
   "patch_intents": {
     "agent/curator.py": "Preserve conservative curation: zero changes is valid; no archive/merge/reduction quotas and no forced umbrella skills; keep distinct app/project triggers; preserve pinned/external/bundled protections and exact commands/identifiers/supporting files. Accept upstream description-length and API changes, including 60 characters instead of 57. Do not restore consolidation pressure.",
@@ -37,7 +37,7 @@
     "tests/tui_gateway/test_queued_prompt_stop_recovery.py": "Fork-owned test for Nick's patches. Only adapt imports, fixtures and helper calls to upstream renames or moved modules. Keep every test and every assertion.",
     "tests/hermes_cli/test_model_allowlist.py": "Fork-owned test for Nick's patches. Only adapt imports, fixtures and helper calls to upstream renames or moved modules. Keep every test and every assertion.",
     "tests/gateway/test_authority_active_list.py": "Fork-owned test for Nick's patches. Only adapt imports, fixtures and helper calls to upstream renames or moved modules. Keep every test and every assertion.",
-    "tests/gateway/test_surface_admission.py": "Fork-owned test for Nick's patches. Only adapt imports, fixtures and helper calls to upstream renames or moved modules. Keep every test and every assertion."
+    "tests/gateway/test_desktop_viewer_note.py": "Fork-owned test for Nick's patches. Only adapt imports, fixtures and helper calls to upstream renames or moved modules. Keep every test and every assertion."
   },
   "max_repairs": 3,
   "max_input_bytes": 3000000,
