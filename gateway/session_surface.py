@@ -64,8 +64,10 @@ def turn_surface(authority, ref, payload):
     committed = payload.get('surface_v1')
     if committed and committed.get('surface'):
         return committed
+    viewers = getattr(authority, 'desktop_viewers', None)
+    if not viewers:  # no Desktop connection: nothing to decide (and no live session to read)
+        return committed
     live = authority.sessions.get(ref.session_id)
-    viewers = getattr(authority, 'desktop_viewers', ())
     if live is None or not any(getattr(actor, 'transport_id', None) in viewers
                                for actor in live.subscribers.values()):
         return committed
@@ -119,7 +121,7 @@ def _hud_note(committed, valid_tool_names):
 
 
 def _voice_live_note(committed, valid_tool_names):
-    from tools.voice_live import voice_live_turn_note
+    from speech.voice.live import voice_live_turn_note
     return voice_live_turn_note(committed.get('voice_context') or '')
 
 
@@ -135,7 +137,7 @@ def surface_note(committed, valid_tool_names=None):
     first, then the HUD read-the-window-below prior or the spoken-delegation contract."""
     notes = []
     if committed.get('interrupted'):
-        from tools.tts_streaming import SPEECH_INTERRUPTED_NOTE
+        from speech.synthesis.streaming import SPEECH_INTERRUPTED_NOTE
         notes.append(SPEECH_INTERRUPTED_NOTE)
     render = _SURFACE_NOTES.get(committed.get('surface'))
     if render is not None:

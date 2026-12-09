@@ -10,7 +10,7 @@ import pytest
 
 from hermes_state import SessionDB
 from tests.tui_gateway.test_queued_prompt_persistence import _busy, _desktop_session, _run_turn
-from tools.process_registry import process_registry
+from terminal_backends.process_registry import process_registry
 from tui_gateway import server
 
 

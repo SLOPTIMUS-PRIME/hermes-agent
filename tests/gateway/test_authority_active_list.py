@@ -86,7 +86,7 @@ async def test_a_one_shot_run_a_viewer_has_open_is_listed(owner):
     from gateway.session_authority import LiveSession
     from gateway.config import Platform
 
-    owner.authority.db.create_session('run', source='oneshot')
+    seed_session(owner.authority.persistence, 'run', 'oneshot')
     live = LiveSession(SessionSource(platform=Platform.TELEGRAM, chat_id='run'), 'run')
     owner.authority.sessions['run'] = live
     assert 'run' not in await owner.active()
