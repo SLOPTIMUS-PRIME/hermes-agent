@@ -126,6 +126,10 @@ def command(candidate: Path, scratch: Path, info: dict, payload: str, bwrap: str
             '--ro-bind', info['site'], '/deps',
             '--ro-bind', str(candidate), '/candidate',
             '--bind', str(scratch), '/work',
+            # tests/gateway/conftest.py caches into <cwd>/.pytest-cache: give it a writable
+            # scratch dir there (git-ignored mountpoint made on the host by main()).
+            *(['--bind', str(scratch / 'pytest-cache-cwd'), '/candidate/.pytest-cache']
+              if (scratch / 'pytest-cache-cwd').is_dir() and (candidate / '.pytest-cache').is_dir() else []),
             '--setenv', 'PATH', '/usr/bin:/bin',
             '--setenv', 'HOME', '/work/home',
             '--setenv', 'HERMES_HOME', '/work/home/.hermes',
@@ -207,6 +211,11 @@ def main(argv: list[str] | None = None) -> int:
         print(r.stderr, end='', file=sys.stderr)
         if r.returncode:
             return r.returncode
+        (scratch / 'pytest-cache-cwd').mkdir()
+        cache = candidate / '.pytest-cache'
+        if cache.is_symlink():
+            raise SystemExit('Candidate .pytest-cache is a symlink')
+        cache.mkdir(exist_ok=True)
         r = sandbox(candidate, scratch, info, pytest_payload(), PYTEST_TIMEOUT + 30)
         print(r.stdout[-48000:], end='')
         print(r.stderr[-12000:], end='', file=sys.stderr)
