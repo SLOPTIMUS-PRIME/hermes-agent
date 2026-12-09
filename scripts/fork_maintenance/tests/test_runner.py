@@ -64,8 +64,9 @@ def local_policy(fixture: dict, **over) -> dict:
 class Config(unittest.TestCase):
     def test_production_policy_matches_the_tested_local_contract(self):
         policy = rm.load_policy()
-        self.assertEqual(policy['allowed_edit_paths'], ['agent/curator.py', 'tui_gateway/session_auto_continue.py',
+        self.assertEqual(policy['allowed_edit_paths'][:4], ['agent/curator.py', 'tui_gateway/session_auto_continue.py',
                                                         'hermes_cli/inventory.py', 'hermes_cli/model_switch_providers.py'])
+        self.assertIn('gateway/session_surface.py', policy['allowed_edit_paths'])
         self.assertEqual(set(policy['patch_intents']), set(policy['allowed_edit_paths']))
         self.assertEqual(policy['fork_url'], 'https://github.com/SLOPTIMUS-PRIME/hermes-agent.git')
         self.assertEqual(policy['official_url'], 'https://github.com/NousResearch/hermes-agent.git')
@@ -86,8 +87,7 @@ class Config(unittest.TestCase):
             path.write_text(json.dumps(cfg))
             loaded, err = maintainer.load_config(str(path))
         self.assertIsNone(err)
-        self.assertEqual(loaded['allowed'], {'agent/curator.py', 'tui_gateway/session_auto_continue.py',
-                                             'hermes_cli/inventory.py', 'hermes_cli/model_switch_providers.py'})
+        self.assertEqual(loaded['allowed'], set(rm.load_policy()['allowed_edit_paths']))
         self.assertIn('.github', loaded['forbidden'])
         self.assertIn('{candidate}', cfg['test_command'])
         self.assertEqual(cfg['test_command'][1], str(ROOT / 'sandbox_tests.py'))
@@ -241,9 +241,9 @@ class EndToEnd(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def make_claude(self, stdout, rc=0):
+    def make_claude(self, stdout, rc=0, writes=None):
         (self.root / 'bin').mkdir(exist_ok=True)
-        return FakeClaude(self.root / 'bin', stdout, rc)
+        return FakeClaude(self.root / 'bin', stdout, rc, writes)
 
     def write_tests_script(self, exit_code):
         script = self.root / 'fake_tests.py'
@@ -333,8 +333,8 @@ class EndToEnd(unittest.TestCase):
         return r, latest
 
     def test_repair_probe_runs_the_real_adapter_protocol_and_publishes_nothing(self):
-        claude = self.make_claude(cli_ok({'status': 'resolved', 'reason': 'both kept',
-                                          'edits': [{'path': 'agent/curator.py', 'content': RESOLVED_PROBE}]}))
+        claude = self.make_claude(cli_ok({'status': 'resolved', 'reason': 'both kept'}),
+                                  writes={'agent/curator.py': RESOLVED_PROBE})
         r, latest = self.probe(str(claude.bin))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('repair probe passed', r.stdout)
@@ -345,9 +345,10 @@ class EndToEnd(unittest.TestCase):
         self.assertNotIn('SLOPTIMUS-PRIME', json.dumps(latest['input']))
         seen = claude.seen()
         assert seen is not None
-        payload = json.loads(seen['stdin'])
-        self.assertEqual([c['path'] for c in payload['conflicts']], ['agent/curator.py'])
-        self.assertIn('<<<<<<<', payload['conflicts'][0]['merged'])
+        prompt = json.loads(seen['stdin'])
+        self.assertEqual(prompt['files_to_fix'], ['agent/curator.py'])
+        self.assertEqual(seen['argv'][seen['argv'].index('--tools') + 1], 'Read,Edit')
+        self.assertTrue(seen['cwd'].endswith('/work'))
         self.assertEqual(seen['env']['CLAUDE_CODE_OAUTH_TOKEN'], OAUTH)
         self.assertFalse([k for k in seen['env'] if k.startswith(('GITHUB', 'GIT_CONFIG'))])
         self.assertNotIn(OAUTH, r.stdout + r.stderr + json.dumps(latest))
@@ -355,18 +356,17 @@ class EndToEnd(unittest.TestCase):
 
     def test_repair_probe_fails_when_claude_loses_either_side_of_the_conflict(self):
         wrong = RESOLVED_PROBE.replace('= 60', '= 57')
-        claude = self.make_claude(cli_ok({'status': 'resolved', 'reason': 'dropped upstream',
-                                          'edits': [{'path': 'agent/curator.py', 'content': wrong}]}))
+        claude = self.make_claude(cli_ok({'status': 'resolved', 'reason': 'dropped upstream'}),
+                                  writes={'agent/curator.py': wrong})
         r, latest = self.probe(str(claude.bin))
         self.assertNotEqual(r.returncode, 0)
         self.assertNotEqual(latest['status'], 'prepared')
 
-    def test_repair_probe_rejects_edits_outside_the_allowlist(self):
-        claude = self.make_claude(cli_ok({'status': 'resolved', 'reason': 'sneaky',
-                                          'edits': [{'path': '.github/workflows/fork-maintenance.yml', 'content': 'on: push\n'}]}))
+    def test_repair_probe_blocks_when_markers_remain(self):
+        claude = self.make_claude(cli_ok({'status': 'resolved', 'reason': 'claims done'}))
         r, latest = self.probe(str(claude.bin))
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn('not allowlisted', json.dumps(latest['repairs']))
+        self.assertIn('Conflict markers remain', json.dumps(latest['repairs']))
 
     def test_probe_cli_failure_is_reported(self):
         claude = self.make_claude(json.dumps({'is_error': True, 'result': 'Not logged in'}), rc=1)

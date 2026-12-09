@@ -24,9 +24,10 @@ def cli_ok(result) -> str:
 class FakeClaude:
     """Executable that records exactly what the adapter gave it and replies from files."""
 
-    def __init__(self, directory: Path, stdout: str, rc: int = 0):
+    def __init__(self, directory: Path, stdout: str, rc: int = 0, writes: dict | None = None):
         self.dir = directory
         self.bin = directory / 'claude'
+        (directory / 'writes.json').write_text(json.dumps(writes or {}))
         (directory / 'stdout').write_text(stdout)
         (directory / 'rc').write_text(str(rc))
         self.bin.write_text(
@@ -34,6 +35,8 @@ class FakeClaude:
             'stdin = sys.stdin.read()\n'
             '(here / "seen.json").write_text(json.dumps({"argv": sys.argv[1:], "env": dict(os.environ), '
             '"cwd": os.getcwd(), "stdin": stdin}))\n'
+            'for rel, text in json.loads((here / "writes.json").read_text()).items():\n'
+            '    pathlib.Path(rel).write_text(text)\n'
             'sys.stdout.write((here / "stdout").read_text())\n'
             'sys.exit(int((here / "rc").read_text()))\n' % sys.executable)
         self.bin.chmod(0o700)

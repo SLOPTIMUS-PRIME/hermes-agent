@@ -670,6 +670,9 @@ def collect_conflicts(cfg, state, git: Git):
         _mode, sha, stage = meta.split()
         stages.setdefault(path, {})[int(stage)] = sha
     conflicts = []
+    # The marked-up merge result is what the repair edits: it may use the whole budget per file.
+    # base/ours/theirs are reference copies and give way first (see fit_repair_payload).
+    merged_cap = max(256, (int(cfg["max_input_bytes"]) - 4096) // max(1, len(stages)))
     field_cap_per_file = max(256, (int(cfg["max_input_bytes"]) - 4096) //
                              (4 * max(1, len(stages))))
     for path in sorted(stages):
@@ -694,7 +697,7 @@ def collect_conflicts(cfg, state, git: Git):
             "base": truncate_text(blob_text(blob.get(1)), field_cap_per_file),
             "ours": truncate_text(blob_text(blob.get(2)), field_cap_per_file),
             "theirs": truncate_text(blob_text(blob.get(3)), field_cap_per_file),
-            "merged": truncate_text(decode_for_json(merged_raw), field_cap_per_file),
+            "merged": truncate_text(decode_for_json(merged_raw), merged_cap),
         })
     return conflicts
 
@@ -731,7 +734,9 @@ def fit_repair_payload(payload, limit):
             if len(value.encode("utf-8")) > 128:
                 choices.append((len(json.dumps(value)), record, "detail"))
         if not choices: break
-        _, record, key = max(choices, key=lambda item: item[0])
+        # Shorten reference copies and diagnostics before the merge result the repair must edit.
+        spare = [c for c in choices if c[2] != "merged" and c[0] > 512]
+        _, record, key = max(spare or choices, key=lambda item: item[0])
         record[key] = truncate_text(record[key], max(128, len(record[key].encode("utf-8")) // 2))
     raise MaintainerAbort("blocked", "Patch intents/context do not fit the bounded repair input")
 
@@ -790,7 +795,10 @@ def parse_repair_response(r: Result):
     return obj
 
 
-def validate_edits(cfg, state, response):
+def validate_edits(cfg, state, response, conflicted=()):
+    """``conflicted``: paths git left unmerged in this repair. Both sides changed them, so the
+    repair may edit them even when no patch intent names them (e.g. a fork change upstream has
+    since adopted). The forbidden list still applies."""
     """Validate resolved edits; returns (norm_paths_contents, rejection_reasons)."""
     rejections = []
     accepted = []
@@ -807,7 +815,7 @@ def validate_edits(cfg, state, response):
             rejections.append(f"duplicate path in response: {norm}")
             continue
         seen.add(norm)
-        if norm not in cfg["allowed"]:
+        if norm not in cfg["allowed"] and norm not in conflicted:
             rejections.append(f"path not allowlisted: {norm}")
             continue
         if any(norm == f or norm.startswith(f + "/") for f in forbidden):
@@ -948,7 +956,8 @@ class Run:
                                         "prompted_by": prompted_by,
                                         "reason": reason})
             raise MaintainerAbort("blocked", reason)
-        accepted, rejections = validate_edits(cfg, self.state, response)
+        conflicted = {c["path"] for c in conflicts if c.get("kind") != "current-source-for-test-repair"}
+        accepted, rejections = validate_edits(cfg, self.state, response, conflicted)
         result = {"attempt": self.attempts, "status": "resolved",
                   "reason": response.get("reason", ""),
                   "prompted_by": prompted_by,
@@ -970,7 +979,9 @@ class Run:
     def do_merge(self, label, target):
         cfg, git, state = self.cfg, self.git, self.state
         msg = f"Merge {label} {target[:12]} into {cfg['deployment_branch']} (maintainer)"
-        r = git.run("merge", "--no-ff", "--no-commit", "-m", msg, target, check=False)
+        # diff3 markers carry the common ancestor, so each conflict shows what both sides changed.
+        r = git.run("-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "--no-commit", "-m", msg, target,
+                    check=False)
         first = True
         while True:
             merge_head = os.path.exists(os.path.join(state.candidate, ".git", "MERGE_HEAD"))
