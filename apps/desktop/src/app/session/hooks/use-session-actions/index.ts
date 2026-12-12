@@ -2,7 +2,6 @@ import { mergeUsage, randomUuid } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useRef } from 'react'
 
-import { NO_PROJECT_ID } from '@/app/chat/sidebar/projects/workspace-groups'
 import {
   extendRefreshPageToOverlap,
   graftRefreshedTailOntoBackfill,
@@ -38,6 +37,7 @@ import { $clarifyRequests, clearClarifyRequest } from '@/store/clarify'
 import { announceGoneSessionDraft, migrateSessionDraft } from '@/store/composer'
 import { migrateQueuedPrompts } from '@/store/composer-queue'
 import { $connectionRequests } from '@/store/connection-request'
+import { noteDraftTabFolder, resolveFreshDraftCwd } from '@/store/fresh-draft-cwd'
 import { pendingSessionReplay, requestGatewayForAgent, retainGatewayForAgent } from '@/store/gateway'
 import { $gatewaySwitching } from '@/store/gateway-switch'
 import { $pinnedSessionIds } from '@/store/layout'
@@ -58,7 +58,6 @@ import {
   resolveActiveSourceOwnerRoute,
   resolveNewChatOwnerRoute
 } from '@/store/profile'
-import { $projectScope } from '@/store/project-scope'
 import { projectProfile, resolveNewSessionCwd } from '@/store/projects'
 import { clearAllPrompts } from '@/store/prompts'
 import { clearStoredTranscriptReadOnly, markStoredTranscriptReadOnly } from '@/store/read-only-transcript'
@@ -67,7 +66,6 @@ import {
   $connection,
   $currentCwd,
   $messages,
-  $newChatWorkspaceTarget,
   $sessions,
   $yoloActive,
   idsShareLineage,
@@ -131,7 +129,7 @@ import {
 } from '@/store/session-states'
 import { broadcastSessionsChanged } from '@/store/session-sync'
 import { forgetSessionUnread } from '@/store/session-unread'
-import { $archivedSessions } from '@/store/sidebar-archive'
+import { $archivedSessions, reloadOpenArchivedView } from '@/store/sidebar-archive'
 import { restoreSessionTodosFromSnapshot } from '@/store/todos'
 import { dropTranscriptTail, saveTranscriptTail } from '@/store/transcript-tail-cache'
 import { isWatchWindow } from '@/store/windows'
@@ -558,20 +556,9 @@ export function useSessionActions({
       creatingSessionRef.current = true
 
       try {
-        // An explicit one-shot workspace target (null → detached, string → that
-        // folder) wins; otherwise the live cwd, then the project-aware default
-        // (resolveNewSessionCwd — Home unless a default project dir is configured).
-        // Home is an explicit detached scope: do not let a stale live cwd from
-        // the previously selected project leak into this new session (#84220).
-        const workspaceTarget = $newChatWorkspaceTarget.get()
-        const homeScope = $projectScope.get() === NO_PROJECT_ID
-
-        const cwd =
-          workspaceTarget === null || (workspaceTarget === undefined && homeScope)
-            ? ''
-            : typeof workspaceTarget === 'string'
-              ? workspaceTarget.trim()
-              : $currentCwd.get().trim() || resolveNewSessionCwd()
+        // The draft's folder: a one-shot target wins, Home scope stays detached so a stale
+        // live cwd from the last project cannot leak in (#84220), else live cwd, else default.
+        const cwd = resolveFreshDraftCwd()
 
         // The EXACT owner for this create: an explicit agent route, else the
         // (registry source, profile) pair the draft was made on. Read ONCE at
@@ -1041,6 +1028,7 @@ export function useSessionActions({
         }
 
         markSessionCreatedThisRun(stored)
+        noteDraftTabFolder(created.session_id, cwd)
 
         // Seed the per-runtime cache so the tile renders immediately without a
         // redundant resume. Only add the row to the SIDEBAR when `listed` — an
@@ -3164,7 +3152,7 @@ export function useSessionActions({
 
       // Soft-hide: drop from every sidebar slice immediately, keep the data.
       dropListedSession(storedSessionId)
-      tombstoneSessions(archivedIds)
+      tombstoneSessions(archivedIds, archived ?? profile)
       beginSessionMutation(archivedIds)
       $pinnedSessionIds.set(previousPinned.filter(id => id !== storedSessionId && id !== archivedPinId))
 
@@ -3174,8 +3162,8 @@ export function useSessionActions({
 
       try {
         await setSessionArchived(storedSessionId, true, sessionOwnerRouteFromRow(archived) ?? profile)
-        // Archived rows never reach the sidebar, so their persisted unread can
-        // only rot. Dropped after the RPC so a failed archive keeps it.
+        reloadOpenArchivedView()
+        // Archived rows never reach the sidebar, so their unread only rots; dropped after the RPC.
         forgetSessionUnread(archivedIds, profile)
         // An archived session is hidden from the sidebar; its tile must go too.
         const tiledRuntimeId = runtimeIdByStoredSessionIdRef.current.get(storedSessionId)
