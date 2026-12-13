@@ -8932,6 +8932,17 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "voice_aside": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceAside"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -12233,6 +12244,17 @@
             "default": false,
             "title": "Voice Turn",
             "type": "boolean"
+          },
+          "voice_aside": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceAside"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "display_kind": {
             "anyOf": [
@@ -36261,6 +36283,17 @@
             "default": null,
             "title": "Voice Turn"
           },
+          "voice_aside": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceAside"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "title_preview": {
             "anyOf": [
               {
@@ -40733,6 +40766,17 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "voice_aside": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceAside"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -42399,7 +42443,7 @@
       },
       "SessionMutateParams": {
         "additionalProperties": false,
-        "description": "``operation`` + ``payload`` are validated by ``persistence.authority.runtime.parse_mutation``;\n``expected_generation`` is required for delete/rewind/reset/branch/model/compress/reasoning/workspace.\n``reasoning`` (``{effort}``) and ``workspace`` (``{cwd}``, refused ``session_busy`` mid-turn) rewrite\nthe session's frozen policy: session-scope ``/reasoning`` and Desktop's Move to project. ``edit_policy``\n(``{policy}``: ask / workspace_session / session) is an ACP session's edit approval (main's ACP modes).",
+        "description": "``operation`` + ``payload`` are validated by ``persistence.authority.runtime.parse_mutation``;\n``expected_generation`` is required for delete/rewind/reset/branch/model/compress/reasoning/workspace.\n``rename`` (``{title}``, plus ``voice_chat: true`` for a Desktop voice-only chat: derived title, listed with no\nmessage) and ``reasoning`` (``{effort}``) and ``workspace`` (``{cwd}``, refused ``session_busy`` mid-turn) rewrite\nthe session's frozen policy: session-scope ``/reasoning`` and Desktop's Move to project. ``edit_policy``\n(``{policy}``: ask / workspace_session / session) is an ACP session's edit approval (main's ACP modes).",
         "properties": {
           "session_id": {
             "title": "Session Id",
@@ -43504,6 +43548,18 @@
             ],
             "default": null,
             "title": "Title"
+          },
+          "voice_chat": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Voice Chat"
           }
         },
         "required": [
@@ -52321,6 +52377,37 @@
         "title": "VerificationStatusResult",
         "type": "object"
       },
+      "VoiceAside": {
+        "additionalProperties": false,
+        "description": "Words the client heard said aloud to a voice chat (``session.steer`` / ``session.redirect`` /\n``prompt.submit``; agent/voice_turn_route.py ``VOICE_ASIDE_MODES``). ``mode``: ``live`` when a live\nvoice (GPT-Live, Grok, Gemini Live) already answered the user aloud, ``chained`` for standard Voice\nChat, where Hermes still owes the spoken answer.",
+        "properties": {
+          "spoken": {
+            "title": "Spoken",
+            "type": "boolean"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live",
+                  "chained"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mode"
+          }
+        },
+        "required": [
+          "spoken"
+        ],
+        "title": "VoiceAside",
+        "type": "object"
+      },
       "VoicePartialPayload": {
         "additionalProperties": false,
         "description": "``methods_voice`` voice.record ``on_partial`` \u2014 live STT text so far (``stt.streaming``).",
@@ -52604,10 +52691,17 @@
       },
       "VoiceTtsParams": {
         "additionalProperties": false,
+        "description": "``text`` is spoken; ``stop`` cuts what this host is reading instead (read-aloud turned off).",
         "properties": {
           "text": {
+            "default": "",
             "title": "Text",
             "type": "string"
+          },
+          "stop": {
+            "default": false,
+            "title": "Stop",
+            "type": "boolean"
           },
           "profile": {
             "anyOf": [
@@ -52622,9 +52716,6 @@
             "title": "Profile"
           }
         },
-        "required": [
-          "text"
-        ],
         "title": "VoiceTtsParams",
         "type": "object"
       },

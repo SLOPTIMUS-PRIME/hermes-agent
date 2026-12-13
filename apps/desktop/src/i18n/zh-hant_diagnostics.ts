@@ -56,6 +56,11 @@ export const zhHantDiagnostics = {
     voice: {
       configureSpeechToText: '設定語音轉文字後即可使用語音模式。',
       couldNotStartSession: '無法啟動語音工作階段',
+      autoFallback: (engine, vendor, next) => `${engine} 無法使用你的 ${vendor} 帳戶啟動，因此這次通話自動改用${next}。`,
+      authFallbackQuota: (engine, account, vendor) => `你的 ${account} 語音額度已用完，因此這次 ${engine} 通話使用你的 ${vendor} API 金鑰（按分鐘計費）。`,
+      authFallbackRefused: (engine, account, vendor) => `你的 ${account} 方案拒絕了 ${engine}，因此這次通話使用你的 ${vendor} API 金鑰（按分鐘計費）。`,
+      subscriptionRefused: (engine, account, vendor, hasKey) => hasKey ? `${engine} 無法使用你的 ${account} 方案啟動：語音額度已用完或方案不含語音。將 ${engine} 切換到你的 ${vendor} API 金鑰即可繼續。` : `${engine} 無法使用你的 ${account} 方案啟動：語音額度已用完或方案不含語音。新增 ${vendor} API 金鑰即可繼續。`,
+      useApiKey: vendor => `使用 ${vendor} API 金鑰`,
       microphoneAccessDenied: '麥克風存取被拒絕。',
       microphoneConstraintsUnsupported: '此裝置不支援目前的麥克風限制條件。',
       microphoneFailed: '麥克風發生錯誤',
@@ -90,7 +95,15 @@ export const zhHantDiagnostics = {
       transcriptionFailed: '語音轉寫失敗',
       transcriptionUnavailable: '語音轉寫暫不可用。',
       tryRecordingAgain: '請再錄製一次。',
-      unavailable: '語音不可用'
+      unavailable: '語音不可用',
+      liveEnded: '即時語音工作階段已結束',
+      liveEndedConnectionLost: '即時語音工作階段的連線已中斷。',
+      liveEndedClosed: '服務已關閉即時語音工作階段。',
+      liveEndedSessionLimit: '即時語音通話已達到服務的 10 分鐘上限。',
+      liveCallAgain: '重新通話',
+      liveError: '即時語音',
+      liveDelegationFailed: '無法將請求交給 Hermes',
+      liveUnavailable: reason => `即時語音對話無法使用：${reason}。已改用語音轉文字。`
     },
     native: {
       approvalTitle: '需要核准',
