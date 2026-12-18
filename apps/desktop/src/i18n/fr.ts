@@ -698,7 +698,7 @@ export const frOverrides = {
       'composer.reasoningDown': 'Réduire le niveau de raisonnement',
       'view.toggleSidebar': 'Basculer la barre latérale des sessions',
       'view.cycleSidebarGrouping': 'Changer le regroupement des sessions',
-      'view.toggleRightSidebar': "Basculer l'explorateur de fichiers",
+      'view.toggleRightSidebar': "Basculer la barre latérale droite",
       'view.toggleReview': 'Basculer le panneau de révision',
       'view.toggleStatusbar': 'Basculer la barre de statut',
       'view.toggleTabStrip': 'Basculer les onglets',
@@ -1180,6 +1180,9 @@ export const frOverrides = {
       backdropDesc: "L'image de statue discrète derrière la conversation.",
       edgeHoverRevealTitle: 'Afficher les barres latérales masquées au survol du bord',
       edgeHoverRevealDesc: "Survoler le bord de la fenêtre fait glisser la barre latérale ou le panneau de fichiers masqué. Désactivé, ils restent fermés jusqu'au bouton ou au raccourci.",
+      composerAutopredictTitle: 'Suggestions du champ de saisie',
+      composerAutopredictDesc:
+        "Affiche pendant la saisie des complétions en texte fantôme issues de prompts précédents et des suggestions de prochain message.",
       userBubbleTitle: 'Bulle des messages',
       userBubbleDesc: 'Transparence de vos messages : fond opaque à 0 ; seul le contour reste visible à 100.',
       textDirectionTitle: 'Sens du texte',
@@ -5958,6 +5961,7 @@ export const frOverrides = {
     sttCheckFailed: 'Impossible de vérifier si la reconnaissance vocale est activée pour cet agent. Réessayez.',
     stopFailed: "Échec de l'arrêt",
     stopRetry: 'Réessayer',
+    stopHoldNotStored: "Arrêté, mais la pause de la file n'a pas pu être enregistrée : un redémarrage de Hermes exécuterait les messages en attente.",
     regenerateFailed: 'Échec de la régénération',
     editFailed: 'Échec de la modification',
     editTurnUnavailable:
