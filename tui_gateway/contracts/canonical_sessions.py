@@ -97,7 +97,15 @@ class CanonicalInterruptResult(CanonicalSessionHandle):
     hold_stored: bool | None = None
 
 
+class CanonicalDetachedHold(Result):
+    """Epoch seconds and time left on the owner clock. Expiry ends checks, not the hold."""
+    first_detected_at: float
+    check_deadline_at: float
+    remaining_s: float
+
+
 class CanonicalPendingAdmission(AdmissionStatus):
+    detached_hold: CanonicalDetachedHold | None = None
     input_id: str
     text: str
     # The queued-row verbs the owner serves for this row: ``steer`` (``prompt.steer_queued``) and
@@ -295,6 +303,8 @@ class CanonicalSubmitParams(CanonicalSessionParams):
     # titler input only, never model input.
     display_kind: Literal['hidden'] | None = None
     title_preview: str | None = None
+    # Desktop quote-reply target (HADESK-838), committed per admission as display_v1.reply_to.
+    reply_to: dict[str, JsonValue] | None = None
     # Classic CLI per-turn inputs, committed per admission (``cli_turn_v1``): who wrote the turn
     # (memory attribution only), the model-facing text when it differs from the persisted ``text``
     # (voice prefix, model-switch / skills-reload notes) and a one-turn ``/model --once`` override.
@@ -333,6 +343,8 @@ class CanonicalReplaceQueuedParams(CanonicalSessionParams):
     attachments: list[CanonicalAttachment] | None = None
     display_kind: Literal['hidden'] | None = None
     title_preview: str | None = None
+    # The edited prompt keeps (or sets) its quote target (HADESK-838).
+    reply_to: dict[str, JsonValue] | None = None
 
 
 class CanonicalControlParams(CanonicalSessionParams):
@@ -340,8 +352,8 @@ class CanonicalControlParams(CanonicalSessionParams):
 
 
 class CanonicalInterruptParams(CanonicalControlParams):
-    # A person's Stop: the input queued now stays queued until ``prompt.resume_queue`` or their next
-    # ``prompt.submit`` (an interrupt that exists to reach the queue, like send-now, omits it).
+    # A person's Stop pauses the running goal. True also parks queued input until ``prompt.resume_queue``
+    # or their next ``prompt.submit``; false leaves it flowing. Non-Stop interrupts (send-now) omit it.
     hold_queue: bool | None = None
 
 
