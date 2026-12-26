@@ -211,6 +211,7 @@ import {
   mergeConnectionInput,
   normalizeConnectionInput,
   parseBackendScopeKey,
+  quarantineNotices,
   reconcileAppliedGlobalConnection,
   registryDialConnectionId,
   registrySourceOwnsPrimaryBackend,
@@ -400,6 +401,7 @@ import { ACTIVE_LOG_POLL_MS, planLogRotation, reclaimActiveLogIfOversized } from
 import type { MacApplicationsGuardResult } from './mac-applications-guard'
 import { resolveMacAppBundle } from './mac-bundle-location'
 import { resolvePosixGitBinary, runOptionalGit } from './mac-clt-git'
+import { createMachineNotes } from './machine-notes'
 import { registerMachineProfile } from './machine-profile'
 import { resolveMainHermesHome } from './main-hermes-home'
 import { createMainProcessLagWatchdog } from './main-process-lag-watchdog'
@@ -1997,6 +1999,7 @@ const gatewayConnectionsStore = createDesktopGatewayConnectionsStore({
   log: message => rememberLog(message)
 })
 
+const machineNotes = createMachineNotes(uiPreferencesRoot(HERMES_HOME))
 const remoteHeaderSessions = new WeakSet<object>()
 const remoteWsHeaderStore = createRemoteWsHeaderStore()
 const previewWatchers = new Map()
@@ -3342,16 +3345,16 @@ async function createPackagedUpdateStrategy(): Promise<UpdaterStrategy | null> {
     }
 
     if (appInstallerMod) {
-      const payload: PayloadInfo = requireBundledPayload(mechanism)
-      const handoff = packageUpdateHandoff(payload)
+      const payload: PayloadInfo | null = isLightVariant() ? null : requireBundledPayload(mechanism)
+      const handoff = payload ? packageUpdateHandoff(payload) : { teardown: teardownBundledBackend, restore: () => restoreBundledBackend() }
 
       return appInstallerMod.createAppInstallerStrategy(
         {
-          app, openPath: file => shell.openPath(file), python: payload.storePython,
-          module: 'hermes_cli.windows_appinstaller_update', pythonPath: payloadPythonPath(payload),
-          env: process.env, channel: resolveUpdaterChannelFromStamp(), light: isLightVariant(),
+          app, openPath: file => shell.openPath(file), checkPackage: payload
+            ? appInstallerMod.payloadPackageCheck(payload.storePython, payloadPythonPath(payload), process.env)
+            : appInstallerMod.lightPackageCheck(app, PRODUCT_IDENTITY.msixAppIdWithOrg),
+          channel: resolveUpdaterChannelFromStamp(), light: isLightVariant(), resourcesPath: process.resourcesPath,
           feedBaseUrl: resolveDesktopFeedBaseUrl(), identityName: PRODUCT_IDENTITY.msixAppIdWithOrg,
-          resourcesPath: process.resourcesPath,
           appVersion: INSTALL_STAMP?.channelBuild?.windowsVersion ?? app.getVersion(),
           log: rememberLog, teardownBundledBackend: handoff.teardown, restoreBundledBackend: handoff.restore,
           emitUpdateProgress
@@ -7816,6 +7819,7 @@ function sanitizeRegistryConnection(entry) {
 
   return {
     ...rest,
+    ...machineNotes.of(entry),
     tokenSet: Boolean(decrypted),
     tokenPreview: tokenPreview(decrypted),
     ...(knownInstallId ? { installId: knownInstallId } : {}),
@@ -7840,15 +7844,7 @@ function sanitizeConnectionsRegistry(stored = readDesktopConnectionsRegistry()) 
     lastUsed: registry.lastUsed,
     secureTokenStorage,
     connections: registry.connections.map(sanitizeRegistryConnection),
-    // Surface quarantined-entry NOTICES only (reason + best-effort label) —
-    // the raw entries can carry token envelopes and stay in the file (#94246).
-    quarantined: (registry.quarantined || []).map(q => ({
-      reason: String(q?.reason || 'unknown'),
-      label:
-        q && q.entry && typeof q.entry === 'object' && typeof (q.entry as any).label === 'string'
-          ? (q.entry as any).label
-          : ''
-    }))
+    quarantined: quarantineNotices(registry.quarantined)
   }
 }
 
@@ -7906,6 +7902,7 @@ async function saveRegistryConnection(input: any = {}) {
   }
 
   writeDesktopConnectionsRegistry(upsertConnection(registry, entry))
+  machineNotes.saved(input, entry)
   await publishRegistrySave({ connectionId: entry.id, reason: updated ? 'updated' : 'saved' })
 
   return sanitizeRegistryConnection(entry)
@@ -13604,6 +13601,7 @@ ipcMain.handle('hermes:connections:remove', async (_event, id) => {
   // Secondary windows must close remote/cloud sockets with no process to stop.
   broadcastConnectionsChanged({ connectionId: key, reason: 'removed' })
   desktopProfilePreferences.connectionRemoved(key)
+  machineNotes.removed(key)
 
   return { ok: true, registry: sanitizeConnectionsRegistry(registry) }
 })
