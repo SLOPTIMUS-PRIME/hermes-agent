@@ -10213,6 +10213,19 @@
             ],
             "default": null,
             "title": "Replay Epoch"
+          },
+          "max_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Bytes"
           }
         },
         "required": [
@@ -10258,6 +10271,18 @@
           "count": {
             "title": "Count",
             "type": "integer"
+          },
+          "more": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "More"
           },
           "open_requests": {
             "anyOf": [
@@ -13447,6 +13472,11 @@
             ],
             "default": null
           },
+          "hud_origin": {
+            "default": false,
+            "title": "Hud Origin",
+            "type": "boolean"
+          },
           "display_kind": {
             "anyOf": [
               {
@@ -14318,6 +14348,19 @@
             "maxProperties": 256,
             "title": "Session Profiles",
             "type": "object"
+          },
+          "replay_budget_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replay Budget Bytes"
           }
         },
         "title": "ClientHelloParams",
@@ -22042,6 +22085,18 @@
             "default": null,
             "title": "Reply Surface"
           },
+          "hud_origin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hud Origin"
+          },
           "observe_computer": {
             "anyOf": [
               {
@@ -22097,6 +22152,18 @@
             ],
             "default": null,
             "title": "Resumed Handshake"
+          },
+          "replay_paging": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replay Paging"
           }
         },
         "required": [
@@ -38722,6 +38789,18 @@
             "default": null,
             "title": "Voice Context"
           },
+          "hud_origin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hud Origin"
+          },
           "voice_turn": {
             "anyOf": [
               {
@@ -45602,6 +45681,18 @@
           "count": {
             "title": "Count",
             "type": "integer"
+          },
+          "more": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "More"
           },
           "open_requests": {
             "anyOf": [
