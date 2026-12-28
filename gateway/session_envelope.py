@@ -16,6 +16,7 @@ import os
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.session import SessionSource
 from gateway.session_ingress_media import capture_native_media, restore_native_media
+from gateway.session_private_reply import mark_private
 from persistence.core.errors import AuthorityRefusal
 
 logger = logging.getLogger(__name__)
@@ -185,6 +186,8 @@ def _validate_native(runner, event, provenance=None, fresh_roles=False):
         _refuse(event, 'invalid_params', clause)
     encoded_source = source.to_dict()
     encoded_source['is_bot'] = source.is_bot
+    if source.shared_session_assumed:  # omitted otherwise: a retry keeps its fingerprint
+        encoded_source['shared_session_assumed'] = True
     restored_source = SessionSource.from_dict(encoded_source)
     restored_source.is_bot = source.is_bot
     if provenance is not None:
@@ -286,6 +289,7 @@ def _snapshot_native(runner, event, provenance, fresh_roles=False, encoded_sourc
         # Keyed by this build's delivery identity (``webhook._delivery_id``); an earlier build's row,
         # keyed by the provider's id header, lacks it (``webhook_ingress._pre_upgrade_retry``).
         envelope['webhook_identity'] = 1
+    mark_private(runner._adapter_for_source(event.source), event, envelope)
     if event.source.role_authorized:
         envelope['reauthorize'] = 'roles'
     if provenance is not None:
@@ -336,6 +340,7 @@ def restore_native_source(payload, runner=None):
     envelope = payload['native_text_v1']
     source = SessionSource.from_dict(envelope['source'])
     source.is_bot = envelope['source']['is_bot']
+    source.shared_session_assumed = envelope['source'].get('shared_session_assumed') is True
     # Private descriptor requests a fresh check, never supplies the verdict.
     source.role_authorized = envelope.get('reauthorize') == 'roles'
     if 'provenance' in envelope:
