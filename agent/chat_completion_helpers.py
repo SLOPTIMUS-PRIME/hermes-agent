@@ -48,6 +48,7 @@ from agent.usage_pricing import has_chat_usage_counts
 from agent.audio_eviction_policy import prepare_audio_for_route
 from agent.process_transport import waits_like_local
 from session_rules.turns import _IMAGE_PART_TYPES, flatten_message_text
+from session_rules.tool_call_entries import is_no_arguments
 from agent.message_metadata import PERSISTENCE_ONLY_MESSAGE_FIELDS, append_message, data_use_requirement, stamp_message_timestamp
 from agent.message_sanitization import (
     _sanitize_messages_surrogates, _sanitize_surrogates, _repair_tool_call_arguments,
@@ -62,6 +63,7 @@ from agent.codex_persistent_turn import apply_codex_persistent_turn, iteration_s
 from agent.codex_responses_adapter import classify_responses_route, downgrade_persistent_reasoning_for_toolless_request
 from agent.stream_diag import api_timed_open, api_timing_mark, note_first_output, note_refusal, note_replayed_tool
 from agent.turn_surface_tools import request_tools
+from agent.turn_tool_validation import fallback_call_id
 from terminal_backends.lifecycle import is_persistent_env
 from utils import base_url_host_matches, base_url_hostname, env_float, env_int
 from session_rules.recovery import alias_duplicate_occurrence_wire_ids
@@ -1580,9 +1582,7 @@ def _assistant_tool_call_dict(agent, tool_call, index: int) -> dict:
         if isinstance(raw_id, str) and raw_id.strip():
             call_id = raw_id.strip()
         else:
-            _fn = getattr(tool_call, "function", None)
-            call_id = agent._deterministic_call_id(getattr(_fn, "name", "") if _fn else "",
-                getattr(_fn, "arguments", "{}") if _fn else "{}", index)
+            call_id = fallback_call_id(tool_call, index)
     call_id = call_id.strip()
 
     response_item_id = getattr(tool_call, "response_item_id", None)
@@ -1921,14 +1921,14 @@ def _update_fallback_context_compressor(agent) -> None:
     compressor = getattr(agent, "context_compressor", None)
     if not compressor:
         return
+    from agent.compaction.output_reservation import refresh_compressor_output_reservation
     from agent.model_metadata import get_model_context_length
-    fb_context_length = get_model_context_length(
-        agent.model, base_url=agent.base_url,
+    fb_context_length = get_model_context_length(agent.model, base_url=agent.base_url,
         api_key=agent.api_key if isinstance(agent.api_key, str) else "",  # callable (Entra ID) → probes need str
-        provider=agent.provider,
-        config_context_length=getattr(agent, "_config_context_length", None),
+        provider=agent.provider, config_context_length=getattr(agent, "_config_context_length", None),
         custom_providers=getattr(agent, "_custom_providers", None),
     )
+    refresh_compressor_output_reservation(agent)  # update_model() keeps the old route's reservation
     compressor.update_model(  # callable api_key preserved → call_llm
         model=agent.model, context_length=fb_context_length, base_url=agent.base_url,
         api_key=getattr(agent, "api_key", ""), provider=agent.provider, api_mode=agent.api_mode,
@@ -2110,11 +2110,11 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
     for api_msg in api_messages:
         if isinstance(api_msg.get("content"), str):
             api_msg["content"] = api_msg["content"].strip()
+    from agent.codex_headers import replays_arguments_as_written
     from agent.conversation_loop import _canonicalize_api_tool_calls, _clone_message_for_send
-    _canonicalize_api_tool_calls(api_messages)
-    # Third closing pass of the main path: lone surrogates -> U+FFFD (else the SDK's utf-8
-    # wire encode raises and burns the summary retries). The sanitizer is in-place and these
-    # rows still share nested dicts with history, so clone first like the main path does.
+    _canonicalize_api_tool_calls(api_messages, as_written=replays_arguments_as_written(agent))
+    # Third closing pass of the main path: lone surrogates -> U+FFFD (else the SDK's utf-8 wire encode raises and
+    # burns the summary retries). It works in place on dicts shared with history, so clone first like the main path.
     api_messages = [_clone_message_for_send(m) for m in api_messages]
     _sanitize_messages_surrogates(api_messages)
     return api_messages
@@ -3203,7 +3203,7 @@ class _StreamingCall(StreamingWaitMonitor):
         for idx in sorted(tool_calls_acc):
             tc = tool_calls_acc[idx]
             arguments = tc["function"]["arguments"]
-            if arguments and arguments.strip():
+            if not is_no_arguments(arguments):
                 try:
                     json.loads(arguments)
                 except json.JSONDecodeError:
@@ -3227,8 +3227,7 @@ class _StreamingCall(StreamingWaitMonitor):
                         "finish_reason; treating as a dropped tool call.", tc["function"]["name"] or "?")
                     has_truncated_tool_args = True
             elif finish_reason is None:
-                # Name arrived, zero arg bytes, no finish_reason: unflagged this
-                # becomes a "stop" turn executing "{}" with no retry.
+                # Name, no arguments, no finish_reason: unflagged, this "stop" turn runs "{}" unretried.
                 has_truncated_tool_args = True
             mock_tool_calls.append(SimpleNamespace(
                 id=tc["id"], type=tc["type"], extra_content=tc.get("extra_content"),
